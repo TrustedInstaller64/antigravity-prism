@@ -10,6 +10,7 @@ import path from "node:path";
 
 export const DEFAULT_LENS_SETTINGS = Object.freeze({
   processBadgesEnabled: true,
+  singleModeBadgesEnabled: true,
   turnFooterEnabled: true,
   handoffPlanExpandable: true,
   showSubagentTokens: true,
@@ -36,6 +37,10 @@ export class LensSettingsStore {
         typeof src.processBadgesEnabled === "boolean"
           ? src.processBadgesEnabled
           : DEFAULT_LENS_SETTINGS.processBadgesEnabled,
+      singleModeBadgesEnabled:
+        typeof src.singleModeBadgesEnabled === "boolean"
+          ? src.singleModeBadgesEnabled
+          : DEFAULT_LENS_SETTINGS.singleModeBadgesEnabled,
       turnFooterEnabled:
         typeof src.turnFooterEnabled === "boolean"
           ? src.turnFooterEnabled

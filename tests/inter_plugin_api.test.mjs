@@ -110,16 +110,21 @@ test("Prism v1 inter-plugin HTTP contract: provider discovery, zero-crash fallba
     assert.equal(viaProvider.body.attribution.turns[0].footer.planner.tokens.total, 2200);
     assert.equal(viaProvider.body.attribution.turns[0].footer.executor.tokens.total, 2100);
 
-    // 3. Settings persistence round-trip
+    // 3. Settings persistence round-trip (including singleModeBadgesEnabled)
+    const initialSet = await reqJson(lensPort, "GET", "/api/v1/settings");
+    assert.equal(initialSet.body.settings.singleModeBadgesEnabled, true);
     const upd = await reqJson(lensPort, "POST", "/api/v1/settings", {
       processBadgesEnabled: false,
+      singleModeBadgesEnabled: false,
       turnFooterEnabled: true,
     });
     assert.equal(upd.status, 200);
     assert.equal(upd.body.settings.processBadgesEnabled, false);
+    assert.equal(upd.body.settings.singleModeBadgesEnabled, false);
     assert.equal(upd.body.settings.turnFooterEnabled, true);
     const getSet = await reqJson(lensPort, "GET", "/api/v1/settings");
     assert.equal(getSet.body.settings.processBadgesEnabled, false);
+    assert.equal(getSet.body.settings.singleModeBadgesEnabled, false);
 
     // 4. Sidecar owner refuses yield (409), daemon accepts yield (200)
     const denyYield = await reqJson(lensPort, "POST", "/api/yield");

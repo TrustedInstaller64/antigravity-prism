@@ -9,6 +9,7 @@
   const sessionMetaCache = new Map(); // cid -> { isSideQuestion }
 
   const optProcessBadges = document.getElementById("opt-process-badges");
+  const optSingleModeBadges = document.getElementById("opt-single-mode-badges");
   const optTurnFooter = document.getElementById("opt-turn-footer");
   const optHandoffExpand = document.getElementById("opt-handoff-expand");
   const optSubagentTokens = document.getElementById("opt-subagent-tokens");
@@ -79,6 +80,9 @@
   function applySettingsToUi(s) {
     if (!s) return;
     optProcessBadges.checked = Boolean(s.processBadgesEnabled);
+    if (optSingleModeBadges) {
+      optSingleModeBadges.checked = s.singleModeBadgesEnabled !== false;
+    }
     optTurnFooter.checked = Boolean(s.turnFooterEnabled);
     optHandoffExpand.checked = Boolean(s.handoffPlanExpandable);
     optSubagentTokens.checked = Boolean(s.showSubagentTokens);
@@ -88,6 +92,7 @@
     try {
       const res = await apiPost("/api/v1/settings", {
         processBadgesEnabled: optProcessBadges.checked,
+        singleModeBadgesEnabled: optSingleModeBadges ? optSingleModeBadges.checked : true,
         turnFooterEnabled: optTurnFooter.checked,
         handoffPlanExpandable: optHandoffExpand.checked,
         showSubagentTokens: optSubagentTokens.checked,
@@ -165,7 +170,7 @@
 
     if (!attr || !attr.found || !Array.isArray(attr.turns) || attr.turns.length === 0) {
       summaryStrip.classList.add("hidden");
-      timelineRoot.innerHTML = `<div class="lens-empty">打开任意包含对话记录的会话后，此处将实时展示「编排模型 ↔ 执行模型」分工时间轴与交接方案。</div>`;
+      timelineRoot.innerHTML = `<div class="lens-empty">打开任意包含对话记录的会话后，此处将实时展示“编排模型 ↔ 执行模型”分工时间轴与交接方案。</div>`;
       return;
     }
 
@@ -292,9 +297,11 @@
     }
   }
 
-  [optProcessBadges, optTurnFooter, optHandoffExpand, optSubagentTokens].forEach((el) => {
-    el.addEventListener("change", saveCurrentSettings);
-  });
+  [optProcessBadges, optSingleModeBadges, optTurnFooter, optHandoffExpand, optSubagentTokens]
+    .filter(Boolean)
+    .forEach((el) => {
+      el.addEventListener("change", saveCurrentSettings);
+    });
   refreshBtn.addEventListener("click", () => refreshAll(true));
 
   if (window.sidecar?.onContextChange) {

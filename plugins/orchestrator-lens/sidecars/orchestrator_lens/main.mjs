@@ -29,8 +29,9 @@ import { LensSettingsStore } from "./settings_store.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_VERSION = "1.0.0";
 const MAX_BODY_BYTES = 64 * 1024;
-const PROVIDER_PROBE_TIMEOUT_MS = 350;
-const PROVIDER_QUERY_TIMEOUT_MS = 1500;
+const PROVIDER_PROBE_TIMEOUT_MS = 800;
+const PROVIDER_QUERY_TIMEOUT_MS = 5000;
+const PROVIDER_FORCE_QUERY_TIMEOUT_MS = 8000;
 
 const STATIC_FILES = {
   "/styles.css": { file: "styles.css", type: "text/css; charset=utf-8" },
@@ -326,9 +327,10 @@ export function createLensController(options = {}) {
       // 1. Prefer authoritative Prism Telemetry Provider (`prism-token-analytics`)
       if (providerBaseUrl) {
         const qs = force ? "?force=1" : "";
+        const queryTimeoutMs = force ? PROVIDER_FORCE_QUERY_TIMEOUT_MS : PROVIDER_QUERY_TIMEOUT_MS;
         const remote = await httpGetJson(
           `${providerBaseUrl}/api/v1/conversations/${encodeURIComponent(cid)}/turns${qs}`,
-          PROVIDER_QUERY_TIMEOUT_MS
+          queryTimeoutMs
         );
         if (remote && remote.ok && remote.attribution && remote.attribution.schemaVersion === PRISM_CONTRACT_VERSION) {
           lastProviderOnline = true;

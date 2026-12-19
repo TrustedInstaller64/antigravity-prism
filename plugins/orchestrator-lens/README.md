@@ -13,6 +13,7 @@ Real-time dual-model attribution UI plugin for Google Antigravity Orchestrator (
 
 Default settings (`DEFAULT_LENS_SETTINGS`):
 - `processBadgesEnabled: true`
+- `singleModeBadgesEnabled: true`
 - `turnFooterEnabled: true`
 - `handoffPlanExpandable: true`
 - `showSubagentTokens: true`
@@ -24,11 +25,11 @@ Default settings (`DEFAULT_LENS_SETTINGS`):
 When mounted into `theme-patch/user/custom.js` via `scripts/install-dom-hook.mjs`, the frontend renderer connects to `http://127.0.0.1:18798` (or `window.__AGY_PRISM_LENS_URL__`) and provides the following capabilities:
 
 1. **Multi-View Container Isolation**: The renderer tracks active containers independently by `[data-cascade-id]` across `[data-testid="conversation-view"]`, `[data-testid="side-question-tab-conversation"]`, and `[data-testid="subagent-tab-conversation"]` (with single-view fallback to `/c/<cid>` when `data-cascade-id` is omitted and no side-question view exists).
-2. **In-Place Incremental Reconciliation**: The renderer uses `data-ag-prism-key` and `data-ag-prism-sig` to update only changed elements and clears injected UI nodes when the Sidecar goes offline for two consecutive polls.
+2. **In-Place Incremental Reconciliation**: The renderer uses `data-ag-prism-key` and `data-ag-prism-sig` to update only changed elements and clears injected UI nodes when the Sidecar goes offline for three consecutive polls (`9000ms` per-poll timeout).
 3. **Collapsed and Expanded Work Blocks**:
-   - **Collapsed `[data-testid="worked-for-collapsible"]`**: Displays dual-tone relay pills (`Planner · <Model> (<N> steps) → Executor · <Model> (<M> steps)`) and expandable `exit_plan_mode` / `enter_plan_mode` Plan and review report drawers (adapting placement when `[data-testid="step-plan-chip"]` occupies a header flex bar).
-   - **Expanded Work Blocks**: Adds per-row role micro-tags and left guide borders (`ag-prism-step-guide-plan`, `ag-prism-step-guide-exec`, `ag-prism-step-guide-relay`) via native `data-step-index`, secondary `[data-testid="tool-group-collapsible"]` stage pills (`ag-prism-subgrp-pill`) resolved via contained steps or `focusSpans`, and inline handoff divider banners (`ag-prism-handoff-divider`) with drawers at every handoff boundary.
-4. **Visible Response Headers and Per-Turn Footers**: The renderer mounts author role pills above `[data-testid="planner-response-text"]` and `[data-markdown-root]` on dual-model or switched turns, and appends a bottom `ag-prism-turn-footer` showing single-model or split dual-model totals plus separate `Subagents / Forks` accounting with hover tooltips.
+   - **Collapsed `[data-testid="worked-for-collapsible"]`**: Displays dual-tone relay pills (`Planner · <Model> (<N> steps) → Executor · <Model> (<M> steps)`) or compact single-model pills (`<Model> (<N> steps)`), and mounts expandable `exit_plan_mode` / `enter_plan_mode` Plan and review report drawers (adapting placement when `[data-testid="step-plan-chip"]` occupies a header flex bar).
+   - **Expanded Work Blocks**: Adds per-row role or model micro-tags and left guide borders (`ag-prism-step-guide-plan`, `ag-prism-step-guide-exec`, `ag-prism-step-guide-relay`, `ag-prism-step-guide-neutral`) via native `data-step-index`, secondary `[data-testid="tool-group-collapsible"]` stage pills (`ag-prism-subgrp-pill`) resolved via contained steps or `focusSpans`, and inline handoff divider banners (`ag-prism-handoff-divider`) with drawers at every handoff boundary.
+4. **Visible Response Headers and Per-Turn Footers**: The renderer mounts author role or model pills above `[data-testid="planner-response-text"]` and `[data-markdown-root]` on dual-model, switched, and single-model turns (single-model process badges can be toggled independently via `singleModeBadgesEnabled`), and appends a bottom `ag-prism-turn-footer` showing single-model or split dual-model totals plus separate `Subagents / Forks` accounting with hover tooltips.
 5. **DOM Extension Bus**: The renderer exposes `window.__AGY_PRISM_BUS__` (`prism.dom.v1`) and `[data-prism-footer-slot="extra"]` slots.
 
 ---

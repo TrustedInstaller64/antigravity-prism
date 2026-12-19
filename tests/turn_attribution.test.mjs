@@ -618,3 +618,85 @@ test("computeConversationAttribution: focusSpans tracks update_focus across hand
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("computeConversationAttribution: tool steps with companion progress text populate workBlocks/focusSpans and identical-prompt retry rolls back stale attempt", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "prism-attr-companion-retry-"));
+  try {
+    const geminiRoot = path.join(root, ".gemini");
+    const cid = "conv-companion-retry-001";
+    const logDir = path.join(geminiRoot, "antigravity", "brain", cid, ".system_generated", "logs");
+    fs.mkdirSync(logDir, { recursive: true });
+    const baseSec = 1766050000;
+    const iso = (s) => new Date((baseSec + s) * 1000).toISOString();
+    const lines = [
+      // First attempt at step 50 (later retried without editing prompt text -> must be rolled back)
+      { step_index: 50, source: "USER_EXPLICIT", type: "USER_INPUT", created_at: iso(0), content: "<USER_REQUEST>Complete full task</USER_REQUEST>" },
+      { step_index: 51, source: "MODEL", type: "PLANNER_RESPONSE", created_at: iso(4), model: "gemini-4-carbon-high", content: "Blocked by read-only mode.", input_tokens: 9000, cache_read_tokens: 9000, output_tokens: 500 },
+      // User retries identical prompt at step 50 after granting full permissions
+      { step_index: 50, source: "USER_EXPLICIT", type: "USER_INPUT", created_at: iso(20), content: "<USER_REQUEST>Complete full task</USER_REQUEST>" },
+      {
+        step_index: 51,
+        source: "MODEL",
+        type: "PLANNER_RESPONSE",
+        created_at: iso(25),
+        model: "gemini-4-carbon-high",
+        tool_calls: [
+          { name: "update_steps", args: {} },
+          { name: "update_focus", args: { focus: "核查目录与写入文档" } },
+          { name: "run_command", args: {} },
+        ],
+        content: "已确认写入权限，现开始核查目录状态。",
+        input_tokens: 1000,
+        cache_read_tokens: 2000,
+        output_tokens: 200,
+      },
+      {
+        step_index: 55,
+        source: "MODEL",
+        type: "PLANNER_RESPONSE",
+        created_at: iso(35),
+        model: "gemini-4-carbon-high",
+        tool_calls: [
+          { name: "update_steps", args: {} },
+          { name: "run_command", args: {} },
+        ],
+        content: "本地 CI 校验已通过，现推送远端分支。",
+        input_tokens: 1200,
+        cache_read_tokens: 2400,
+        output_tokens: 250,
+      },
+      {
+        step_index: 58,
+        source: "MODEL",
+        type: "PLANNER_RESPONSE",
+        created_at: iso(45),
+        model: "gemini-4-carbon-high",
+        content: "全部文档写入与线上 Actions CI 验证均已完成。",
+        input_tokens: 800,
+        cache_read_tokens: 3000,
+        output_tokens: 400,
+      },
+    ];
+    fs.writeFileSync(path.join(logDir, "transcript.jsonl"), lines.map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
+
+    const attr = await computeConversationAttribution(cid, { geminiRoot, force: true });
+    assert.equal(attr.turns.length, 1);
+    const t0 = attr.turns[0];
+    assert.equal(t0.mode, "single");
+    // Stale first attempt (18500 tokens) rolled back; only active retry steps (3200 + 3850 + 4200 = 11250) counted
+    assert.equal(t0.footer.overall.total, 11250);
+    assert.equal(t0.stepMeta.length, 3);
+    // Tool steps carrying companion progress text still form a non-empty workBlock (steps 51 & 55)
+    assert.equal(t0.workBlocks.length, 1);
+    assert.equal(t0.workBlocks[0].stepCount, 2);
+    assert.equal(t0.workBlocks[0].segments[0].role, "single");
+    assert.equal(t0.workBlocks[0].segments[0].modelLabel, "Carbon High");
+    // focusSpan recorded from step 51 even though step 51 also carried companion text, and bounded before pure-text step 58
+    assert.equal(t0.focusSpans.length, 1);
+    assert.equal(t0.focusSpans[0].focusTitle, "核查目录与写入文档");
+    assert.equal(t0.focusSpans[0].startStep, 51);
+    assert.equal(t0.focusSpans[0].endStep, 57);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

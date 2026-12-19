@@ -24,8 +24,17 @@
   const TOOLTIP_ID = "ag-prism-lens-tooltip";
   const POLL_ACTIVE_MS = 2200;
   const POLL_OFFLINE_MS = 6500;
+  const FETCH_TIMEOUT_MS = 9000;
+  const OFFLINE_FAILURE_THRESHOLD = 3;
   const BUS_VERSION = "prism.dom.v1";
   const MAX_CACHED_SESSIONS = 16;
+  const STEP_GUIDE_CLASSES = [
+    "ag-prism-step-guide-plan",
+    "ag-prism-step-guide-exec",
+    "ag-prism-step-guide-relay",
+    "ag-prism-step-guide-neutral",
+  ];
+  const STEP_GUIDE_SELECTOR = STEP_GUIDE_CLASSES.map((c) => `.${c}`).join(", ");
   const VIEW_SELECTOR =
     '[data-testid="conversation-view"][data-cascade-id], [data-testid="side-question-tab-conversation"][data-cascade-id], [data-testid="subagent-tab-conversation"][data-cascade-id]';
   const ANY_VIEW_SELECTOR = `${VIEW_SELECTOR}, [data-testid="conversation-view"]`;
@@ -100,6 +109,7 @@
 .ag-prism-dot.plan { background: #0ea5e9; box-shadow: 0 0 6px rgba(14, 165, 233, 0.55); }
 .ag-prism-dot.exec { background: #f59e0b; box-shadow: 0 0 6px rgba(245, 158, 11, 0.55); }
 .ag-prism-dot.sub { background: #14b8a6; }
+.ag-prism-dot.neutral { background: #64748b; }
 
 .ag-prism-plan-btn {
   display: inline-flex;
@@ -215,6 +225,11 @@
   border-left: 2px solid transparent !important;
   border-image: linear-gradient(180deg, rgba(14, 116, 204, 0.52), rgba(217, 119, 6, 0.54)) 1 !important;
   padding-left: 7px !important;
+}
+.ag-prism-step-guide-neutral {
+  border-left: 2px solid rgba(100, 116, 139, 0.36) !important;
+  padding-left: 7px !important;
+  border-radius: 2px;
 }
 
 .ag-prism-step-tag {
@@ -412,6 +427,12 @@
 :is(html[data-ag-theme-mode="dark"] body, body.dark, body.theme-dark) .ag-prism-step-guide-exec {
   border-left-color: rgba(251, 191, 36, 0.52) !important;
 }
+:is(html[data-ag-theme-mode="dark"] body, body.dark, body.theme-dark) .ag-prism-step-guide-neutral {
+  border-left-color: rgba(148, 163, 184, 0.44) !important;
+}
+:is(html[data-ag-theme-mode="dark"] body, body.dark, body.theme-dark) .ag-prism-dot.neutral {
+  background: #94a3b8;
+}
 :is(html[data-ag-theme-mode="dark"] body, body.dark, body.theme-dark) .ag-prism-seg-plan,
 :is(html[data-ag-theme-mode="dark"] body, body.dark, body.theme-dark) .ag-prism-foot-chip.plan,
 :is(html[data-ag-theme-mode="dark"] body, body.dark, body.theme-dark) .ag-prism-handoff-divider {
@@ -482,6 +503,7 @@
     providerSource: "",
     settings: {
       processBadgesEnabled: true,
+      singleModeBadgesEnabled: true,
       turnFooterEnabled: true,
       handoffPlanExpandable: true,
       showSubagentTokens: true,
@@ -721,9 +743,9 @@
       if (n.id === STYLE_ID) return;
       if (ownsNode(viewEl, n)) n.remove();
     });
-    viewEl.querySelectorAll(".ag-prism-step-guide-plan, .ag-prism-step-guide-exec, .ag-prism-step-guide-relay").forEach((el) => {
+    viewEl.querySelectorAll(STEP_GUIDE_SELECTOR).forEach((el) => {
       if (ownsNode(viewEl, el)) {
-        el.classList.remove("ag-prism-step-guide-plan", "ag-prism-step-guide-exec", "ag-prism-step-guide-relay");
+        el.classList.remove(...STEP_GUIDE_CLASSES);
       }
     });
   }
@@ -734,8 +756,8 @@
       if (n.id === STYLE_ID) return;
       n.remove();
     });
-    document.querySelectorAll(".ag-prism-step-guide-plan, .ag-prism-step-guide-exec, .ag-prism-step-guide-relay").forEach((el) => {
-      el.classList.remove("ag-prism-step-guide-plan", "ag-prism-step-guide-exec", "ag-prism-step-guide-relay");
+    document.querySelectorAll(STEP_GUIDE_SELECTOR).forEach((el) => {
+      el.classList.remove(...STEP_GUIDE_CLASSES);
     });
   }
 
@@ -774,8 +796,10 @@
           ? "ag-prism-step-guide-exec"
           : tone === "relay"
             ? "ag-prism-step-guide-relay"
-            : "";
-    for (const cls of ["ag-prism-step-guide-plan", "ag-prism-step-guide-exec", "ag-prism-step-guide-relay"]) {
+            : tone === "neutral"
+              ? "ag-prism-step-guide-neutral"
+              : "";
+    for (const cls of STEP_GUIDE_CLASSES) {
       if (cls === want) {
         if (!el.classList.contains(cls)) el.classList.add(cls);
       } else if (el.classList.contains(cls)) {
@@ -995,7 +1019,7 @@
       if (pillTone === "relay") {
         sp.className = t === "plan" ? "ag-prism-seg-plan" : t === "exec" ? "ag-prism-seg-exec" : "";
       }
-      sp.textContent = turnMode === "switched" ? r.modelLabel : roleShortTag(r.role);
+      sp.textContent = turnMode === "switched" || r.role === "single" ? r.modelLabel : roleShortTag(r.role);
       pill.appendChild(sp);
     });
     return { pill, pillTone };
@@ -1272,9 +1296,15 @@
         txt.textContent =
           turn.mode === "switched"
             ? `${seg.modelLabel} · ${seg.stepCount}步`
-            : `${roleText(seg.role)} · ${seg.modelLabel} (${seg.stepCount}步)`;
+            : seg.role === "single"
+              ? `${seg.modelLabel} (${seg.stepCount}步)`
+              : `${roleText(seg.role)} · ${seg.modelLabel} (${seg.stepCount}步)`;
         pill.appendChild(txt);
-        bindTokenHover(pill, `${roleText(seg.role)} · ${seg.modelFull || seg.modelLabel}`, seg.tokens, [
+        const hoverHeading =
+          seg.role === "single"
+            ? `单模执行 · ${seg.modelFull || seg.modelLabel}`
+            : `${roleText(seg.role)} · ${seg.modelFull || seg.modelLabel}`;
+        bindTokenHover(pill, hoverHeading, seg.tokens, [
           ["步骤数", `${seg.stepCount} 步`],
         ]);
       }
@@ -1357,7 +1387,7 @@
       setRoleGuideClass(rowEl, tone, liveGuidedEls);
 
       const tagKey = `${cid}:st:${turn.turnIndex}:${sNum}`;
-      const tagText = turn.mode === "switched" ? info.modelLabel : roleShortTag(info.role);
+      const tagText = turn.mode === "switched" || info.role === "single" ? info.modelLabel : roleShortTag(info.role);
       const tagSig = `${tone}|${tagText}|${info.modelFull}|${info.tokens?.total || 0}`;
       let tag = findManagedUiNode(rowEl, tagKey);
       if (!tag || tag.getAttribute("data-ag-prism-sig") !== tagSig) {
@@ -1367,10 +1397,14 @@
         freshTag.setAttribute("data-ag-prism-key", tagKey);
         freshTag.setAttribute("data-ag-prism-sig", tagSig);
         freshTag.textContent = tagText;
+        const stepHoverTitle =
+          info.role === "single"
+            ? `Step #${sNum} · 单模执行 · ${info.modelFull}`
+            : `Step #${sNum} · ${roleText(info.role)} · ${info.modelFull}`;
         if (info.tokens) {
-          bindTokenHover(freshTag, `Step #${sNum} · ${roleText(info.role)} · ${info.modelFull}`, info.tokens);
+          bindTokenHover(freshTag, stepHoverTitle, info.tokens);
         } else {
-          freshTag.title = `Step #${sNum} · ${roleText(info.role)} · ${info.modelFull}`;
+          freshTag.title = stepHoverTitle;
         }
         if (tag) {
           tag.replaceWith(freshTag);
@@ -1718,7 +1752,9 @@
       const drawerKey = `${hdrKey}:drawer`;
       const tone = roleTone(match.role);
       const labelTxt =
-        turn.mode === "switched" ? match.modelLabel : `${roleText(match.role)} · ${match.modelLabel}`;
+        turn.mode === "switched" || match.role === "single"
+          ? match.modelLabel
+          : `${roleText(match.role)} · ${match.modelLabel}`;
       const hdrSig = JSON.stringify([
         tone,
         labelTxt,
@@ -1748,7 +1784,11 @@
         const txt = document.createElement("span");
         txt.textContent = labelTxt;
         pill.appendChild(txt);
-        bindTokenHover(pill, `${roleText(match.role)} · ${match.modelFull || match.modelLabel}`, match.tokens);
+        const respHoverTitle =
+          match.role === "single"
+            ? `单模执行 · ${match.modelFull || match.modelLabel}`
+            : `${roleText(match.role)} · ${match.modelFull || match.modelLabel}`;
+        bindTokenHover(pill, respHoverTitle, match.tokens);
         freshHdr.appendChild(pill);
 
         if (handoffExpand && match.handoff && respDrawerHost) {
@@ -1842,6 +1882,54 @@
     };
   }
 
+  function buildFallbackWorkBlock(turn, blockIndex = 0) {
+    const metas = Array.isArray(turn?.stepMeta) ? turn.stepMeta : [];
+    if (metas.length === 0) return null;
+    const segs = [];
+    const tokens = { inTok: 0, cacheRead: 0, outTok: 0, thinkTok: 0, respTok: 0, total: 0, billable: 0, costUsd: 0, calls: 0 };
+    for (const m of metas) {
+      if (m.tokens) {
+        for (const k of ["inTok", "cacheRead", "outTok", "thinkTok", "respTok", "total", "billable", "costUsd", "calls"]) {
+          tokens[k] += Number(m.tokens[k]) || 0;
+        }
+      }
+      const prev = segs[segs.length - 1];
+      if (prev && prev.role === m.role && prev.modelLabel === m.modelLabel) {
+        prev.stepCount += 1;
+        prev.stepRange[1] = m.stepIndex;
+        const pt = { ...(prev.tokens || {}) };
+        for (const k of ["inTok", "cacheRead", "outTok", "thinkTok", "respTok", "total", "billable", "costUsd", "calls"]) {
+          pt[k] = (Number(pt[k]) || 0) + (Number(m.tokens?.[k]) || 0);
+        }
+        const segDenom = pt.inTok + pt.cacheRead;
+        pt.cacheHitRate = segDenom > 0 ? Number((pt.cacheRead / segDenom).toFixed(4)) : 0;
+        prev.tokens = pt;
+      } else {
+        const pt = m.tokens ? { ...m.tokens } : { ...tokens, total: 0, inTok: 0, cacheRead: 0, outTok: 0 };
+        segs.push({
+          role: m.role,
+          modelLabel: m.modelLabel,
+          modelFull: m.modelFull || m.modelLabel,
+          stepCount: 1,
+          stepRange: [m.stepIndex, m.stepIndex],
+          tokens: pt,
+        });
+      }
+    }
+    const denom = tokens.inTok + tokens.cacheRead;
+    tokens.cacheHitRate = denom > 0 ? Number((tokens.cacheRead / denom).toFixed(4)) : 0;
+    const handoffs = Array.isArray(turn?.handoffs) ? [...turn.handoffs] : [];
+    return {
+      blockIndex,
+      stepRange: [metas[0].stepIndex, metas[metas.length - 1].stepIndex],
+      stepCount: metas.length,
+      isDualInBlock: segs.length >= 2 || handoffs.length > 0,
+      segments: segs,
+      handoffs,
+      tokens,
+    };
+  }
+
   function renderView(view, session, settings) {
     const { el: viewEl, cid, viewType } = view;
     const attribution = session?.attribution;
@@ -1861,7 +1949,9 @@
       const responseEl = pair.responseEl;
       const shouldShowProcess =
         settings.processBadgesEnabled !== false &&
-        (turn.mode === "dual" || turn.mode === "switched");
+        (turn.mode === "dual" ||
+          turn.mode === "switched" ||
+          (turn.mode === "single" && settings.singleModeBadgesEnabled !== false));
 
       if (shouldShowProcess) {
         // Layer 1 & 2: Collapsed/Expanded worked-for-collapsible blocks + permanent inner operations
@@ -1869,11 +1959,15 @@
           (b) => ownsToResponse(responseEl, b)
         );
         const blocks = turn.workBlocks || [];
-        for (let i = 0; i < workedBtns.length && i < blocks.length; i += 1) {
+        for (let i = 0; i < workedBtns.length; i += 1) {
           const blk =
-            i === workedBtns.length - 1 && blocks.length > workedBtns.length
-              ? mergeWorkBlocks(blocks.slice(i))
-              : blocks[i];
+            i < blocks.length
+              ? i === workedBtns.length - 1 && blocks.length > workedBtns.length
+                ? mergeWorkBlocks(blocks.slice(i))
+                : blocks[i]
+              : i === 0
+                ? buildFallbackWorkBlock(turn, i)
+                : null;
           if (blk) {
             reconcileWorkBlockBadge(cid, responseEl, workedBtns[i], blk, turn, settings, liveUiNodes, liveGuidedEls);
           }
@@ -1919,13 +2013,11 @@
         n.remove();
       }
     });
-    viewEl
-      .querySelectorAll(".ag-prism-step-guide-plan, .ag-prism-step-guide-exec, .ag-prism-step-guide-relay")
-      .forEach((el) => {
-        if (ownsNode(viewEl, el) && !liveGuidedEls.has(el)) {
-          el.classList.remove("ag-prism-step-guide-plan", "ag-prism-step-guide-exec", "ag-prism-step-guide-relay");
-        }
-      });
+    viewEl.querySelectorAll(STEP_GUIDE_SELECTOR).forEach((el) => {
+      if (ownsNode(viewEl, el) && !liveGuidedEls.has(el)) {
+        el.classList.remove(...STEP_GUIDE_CLASSES);
+      }
+    });
   }
 
   function renderAll() {
@@ -2002,7 +2094,7 @@
     let fetchTimeoutId = null;
     try {
       const ctrl = new AbortController();
-      fetchTimeoutId = setTimeout(() => ctrl.abort(), 4000);
+      fetchTimeoutId = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
       const activeParam = encodeURIComponent(uniqueCids.join(","));
 
       const settled = await Promise.all(
@@ -2060,7 +2152,7 @@
       scheduleRender(40);
     } catch {
       state.consecutiveFailures += 1;
-      if (state.consecutiveFailures >= 2 && state.online) {
+      if (state.consecutiveFailures >= OFFLINE_FAILURE_THRESHOLD && state.online) {
         state.online = false;
         state.attribution = null;
         clearAllPrismUi();

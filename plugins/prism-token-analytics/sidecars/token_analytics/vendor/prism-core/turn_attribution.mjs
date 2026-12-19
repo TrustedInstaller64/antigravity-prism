@@ -781,23 +781,7 @@ export async function computeConversationAttribution(
     if (typ === "USER_INPUT" && src === "USER_EXPLICIT") {
       const promptText = extractUserPromptText(rec.content);
       const promptFp = normalizeFingerprint(promptText, 48);
-      // Same step_index with identical prompt and existing model steps -> checkpoint replay; keep records
-      if (
-        curTurn &&
-        stepIndex > 0 &&
-        curTurn.userStepIndex === stepIndex &&
-        promptFp === curTurn.userPromptFingerprint &&
-        curTurn.records.some((r) => r.kind === "model_step")
-      ) {
-        if (!curTurn.userPromptPreview && promptText) {
-          curTurn.userPromptPreview = promptText.slice(0, 120);
-        }
-        if (createdMs > 0 && (!curTurn.startedAtMs || createdMs < curTurn.startedAtMs)) {
-          curTurn.startedAtMs = createdMs;
-        }
-        continue;
-      }
-      // Revert / edit-and-resend: drop rolled-back tail turns whose userStepIndex >= stepIndex
+      // Revert / retry / edit-and-resend: drop rolled-back tail turns whose userStepIndex >= stepIndex
       if (stepIndex > 0) {
         while (rawTurns.length > 0 && rawTurns[rawTurns.length - 1].userStepIndex >= stepIndex) {
           rawTurns.pop();
@@ -1123,10 +1107,14 @@ export async function computeConversationAttribution(
     };
 
     for (const st of annotatedSteps) {
-      if (!st.hasVisibleText) {
+      const hasTools = Array.isArray(st.toolNames) && st.toolNames.length > 0;
+      if (hasTools || !st.hasVisibleText) {
         openWorkSteps.push(st);
-      } else {
-        flushWorkBlock();
+      }
+      if (st.hasVisibleText) {
+        if (!hasTools) {
+          flushWorkBlock();
+        }
         visibleResponses.push({
           responseIndex: visibleResponses.length,
           stepIndex: st.stepIndex,
@@ -1229,13 +1217,14 @@ export async function computeConversationAttribution(
       };
     });
 
-    // Group `update_focus` tool calls into spans (split on visible text boundaries)
+    // Group `update_focus` tool calls into spans (split on pure visible-text boundaries)
     // so collapsed secondary tool-group headers can show exact roles
     const focusSpans = [];
     let activeFocus = null;
     for (let i = 0; i < annotatedSteps.length; i += 1) {
       const st = annotatedSteps[i];
-      if (st.hasVisibleText) {
+      const hasTools = Array.isArray(st.toolNames) && st.toolNames.length > 0;
+      if (st.hasVisibleText && !hasTools) {
         activeFocus = null;
         continue;
       }

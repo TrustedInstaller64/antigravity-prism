@@ -26,9 +26,9 @@
 3. **主聊天流 DOM 渲染器**（`chat-injector/orchestrator-lens-dom.js`）
    - **多视图容器级会话隔离**：渲染器依据 `[data-cascade-id]` 属性分别识别并隔离 `[data-testid="conversation-view"]`、`[data-testid="side-question-tab-conversation"]` 与 `[data-testid="subagent-tab-conversation"]` 三类会话视图；如果单个 `[data-testid="conversation-view"]` 未携带 `data-cascade-id` 且当前页面不存在支线容器，渲染器会从 `/c/<cid>` 路径解析单会话 ID，并自动忽略包含 `+` 的多窗格复合路径。
    - **原地差量对账机制**：所有被注入的界面节点均携带确定性的 `data-ag-prism-key` 与 `data-ag-prism-sig` 属性；渲染器在刷新时仅对签名发生变化的节点执行原地更新，并按视图边界回收失效节点，以保持滚动与折叠交互期间的渲染稳定性。
-   - **折叠态工作块摘要**：渲染器在 `[data-testid="worked-for-collapsible"]` 按钮旁挂载双色接力胶囊（按序展示“编排 · 模型 (步数) → 执行 · 模型 (步数)”），兼容包含 `[data-testid="step-plan-chip"]` 的横向标题栏布局，并提供可展开的 `exit_plan_mode` 移交方案抽屉与 `enter_plan_mode` 回退报告抽屉。
-   - **展开态逐行标记与交接分界**：当工作块展开时，渲染器依据原生 `data-step-index` 属性为内部非系统操作行添加左侧角色导引色轨（`ag-prism-step-guide-plan`、`ag-prism-step-guide-exec`、`ag-prism-step-guide-relay`）与行首角色微章；对于二级 `[data-testid="tool-group-collapsible"]` 折叠组，渲染器在展开态下读取内部步骤、在收起态下结合 `focusSpans` 与相邻步骤区间生成阶段胶囊（`ag-prism-subgrp-pill`）；同时，块内的每一个交接边界都会被插入交接分界条（`ag-prism-handoff-divider`）及对应的内联报告抽屉。
-   - **外部可见正文标签与逐轮 Token 尾注**：在双模协作或同轮模型切换轮次中，渲染器依据 `data-step-index` 与文本指纹在外部 `[data-testid="planner-response-text"]` 及 `[data-markdown-root]` 正文上方挂载执笔角色标签（普通单模轮次不挂载该头部标签）；在每一轮回复底部，渲染器追加 `ag-prism-turn-footer` 尾注，列出单模或双模（编排与执行分列）Token 总量以及独立的子代理与 Fork 消耗，并在指针悬停时展示新增输入、缓存命中率、输出与思考 Token 以及离线参考估价。
+   - **折叠态工作块摘要**：渲染器在 `[data-testid="worked-for-collapsible"]` 按钮旁挂载双色接力胶囊（按序展示“编排 · 模型 (步数) → 执行 · 模型 (步数)”）或紧凑单模胶囊（展示“模型 (步数)”），兼容包含 `[data-testid="step-plan-chip"]` 的横向标题栏布局，并提供可展开的 `exit_plan_mode` 移交方案抽屉与 `enter_plan_mode` 回退报告抽屉。
+   - **展开态逐行标记与交接分界**：当工作块展开时，渲染器依据原生 `data-step-index` 属性为内部非系统操作行添加左侧角色或单模导引色轨（`ag-prism-step-guide-plan`、`ag-prism-step-guide-exec`、`ag-prism-step-guide-relay`、`ag-prism-step-guide-neutral`）与行首微章；对于二级 `[data-testid="tool-group-collapsible"]` 折叠组，渲染器在展开态下读取内部步骤、在收起态下结合 `focusSpans` 与相邻步骤区间生成阶段胶囊（`ag-prism-subgrp-pill`）；同时，块内的每一个交接边界都会被插入交接分界条（`ag-prism-handoff-divider`）及对应的内联报告抽屉。
+   - **外部可见正文标签与逐轮 Token 尾注**：在双模协作、同轮模型切换以及单模执行轮次中，渲染器依据 `data-step-index` 与文本指纹在外部 `[data-testid="planner-response-text"]` 及 `[data-markdown-root]` 正文上方挂载对应的角色或模型胶囊（单模轮次的过程标签可通过 `singleModeBadgesEnabled` 开关单独控制）；在每一轮回复底部，渲染器追加 `ag-prism-turn-footer` 尾注，列出单模或双模（编排与执行分列）Token 总量以及独立的子代理与 Fork 消耗，并在指针悬停时展示新增输入、缓存命中率、输出与思考 Token 以及离线参考估价。
    - **前端扩展总线**：渲染器在全局对象上注册 `window.__AGY_PRISM_BUS__`（`prism.dom.v1`）并预留 `[data-prism-footer-slot="extra"]` 挂载槽位，使外部插件无需重复注册 DOM 观察器即可接入轮次渲染事件。
 
 ---

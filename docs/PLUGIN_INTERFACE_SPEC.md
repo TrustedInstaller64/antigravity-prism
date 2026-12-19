@@ -335,12 +335,13 @@ Static UI routes served on `:18796`: `GET /`, `GET /pane`, `GET /global`, `GET /
 | `GET /api/v1/capabilities` | — | `{ ok: true, schemaVersion: "prism.v1", pluginId: "orchestrator-lens", version, role: "attribution-consumer", mode, pid, providerUrl, providerOnline, activeContext, endpoints, features }` |
 | `GET /api/v1/attribution` | Optional `conversationId`, `force` (`1`/`true`), `focused` (`1`), `activeCids` (comma-separated list, max 8 valid IDs) | `{ ok: true, schemaVersion: "prism.v1", providerSource: "prism-token-analytics" \| "builtin-fallback", settings, activeContext: { focusedCid, activeCids, updatedAt }, attribution: ConversationAttributionV1 \| null }` |
 | `GET /api/v1/settings` | — | `{ ok: true, schemaVersion: "prism.v1", settings }` |
-| `POST /api/v1/settings` | JSON body (max 64 KB) with partial boolean flags: `{ processBadgesEnabled?, turnFooterEnabled?, handoffPlanExpandable?, showSubagentTokens? }` | `200 { ok: true, schemaVersion: "prism.v1", settings }` (or `400` on invalid JSON / body too large) |
+| `POST /api/v1/settings` | JSON body (max 64 KB) with partial boolean flags: `{ processBadgesEnabled?, singleModeBadgesEnabled?, turnFooterEnabled?, handoffPlanExpandable?, showSubagentTokens? }` | `200 { ok: true, schemaVersion: "prism.v1", settings }` (or `400` on invalid JSON / body too large) |
 | `POST /api/yield` | — | `200 { ok: true, yielding: true }` in `--daemon` mode; `409 { ok: false, yielding: false, reason: "sidecar-owner" }` otherwise |
 
 Resolution rules for `GET /api/v1/attribution`:
 - When `activeCids` or `focused=1` is supplied, `recordWindowContext` updates the bridge's `activeContext` (`focusedCid`, `activeCids`, `updatedAt`) so the Sidecar panel follows the focused chat view or switches across concurrent `/btw` and subagent panes.
 - When `conversationId` is omitted from the query string, `fallbackToFocused` resolves `activeContext.focusedCid || activeContext.activeCids[0]`; if none is available, the handler returns `200` with `attribution: null`. When `conversationId` is explicitly present in the query string and invalid, the handler returns `400 { ok: false, schemaVersion: "prism.v1", error: "invalid_conversation_id", settings, activeContext }`.
+- Upstream provider query timeouts: capability probes use `800ms`, standard turn attribution queries use `5000ms`, and forced refresh queries (`force=1`) use `8000ms` before falling back to the vendored `prism-core` engine.
 
 Static UI routes served on `:18798`: `GET /`, `GET /pane`, `GET /global`, `GET /index.html`, `GET /preload.js`, `GET /styles.css`, `GET /app.js`.
 
@@ -370,7 +371,7 @@ Static UI routes served on `:18798`: `GET /`, `GET /pane`, `GET /global`, `GET /
 | `"turn:rendered"` | `{ cid, viewType, viewEl, turn, responseEl, footerSlotEl }` | Fired after a turn's process badges, response headers, footer, and registered footer widgets are reconciled (`viewType` is `"main" \| "side-question" \| "subagent"`) |
 | `"handoff:toggled"` | `{ cid, handoffId, open, handoff }` | Fired when a user opens or closes a handoff Plan or review drawer |
 | `"settings:changed"` | `{ settings }` | Fired when `settings` from the bridge differ from the previous snapshot |
-| `"plugin:offline"` | `{ reason: "bridge-unreachable" }` | Fired after 2 consecutive failed bridge polls when injected DOM nodes are cleared |
+| `"plugin:offline"` | `{ reason: "bridge-unreachable" }` | Fired after 3 consecutive failed bridge polls (`9000ms` per-poll timeout) when injected DOM nodes are cleared |
 
 ### 6.3 Usage Example
 

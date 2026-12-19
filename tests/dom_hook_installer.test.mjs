@@ -388,6 +388,7 @@ function createMockDomEnv({ cid, attribution, settings = {} }) {
 
   const liveSettings = {
     processBadgesEnabled: true,
+    singleModeBadgesEnabled: true,
     handoffPlanExpandable: true,
     turnFooterEnabled: true,
     showSubagentTokens: true,
@@ -744,6 +745,131 @@ test("orchestrator-lens-dom.js renders permanent step tags, subgroup pills, mult
 
   cleanupFns.forEach((fn) => fn());
   assert.equal(doc.querySelectorAll('[data-ag-prism-ui="1"]').length, 0);
+});
+
+test("orchestrator-lens-dom.js renders single-model work block pills, inner step tags, fallback work blocks & respects singleModeBadgesEnabled toggle", async () => {
+  const cid = "conv-dom-single-001";
+  const attribution = {
+    schemaVersion: "prism.v1",
+    conversationId: cid,
+    found: true,
+    isSideQuestion: false,
+    turns: [
+      {
+        turnIndex: 0,
+        userStepIndex: 1,
+        userPromptPreview: "Complete full task under full access",
+        userPromptFingerprint: "Complete full task under full access",
+        durationMs: 180000,
+        mode: "single",
+        isDualMode: false,
+        handoffs: [],
+        // Intentionally empty workBlocks to also verify buildFallbackWorkBlock from stepMeta
+        workBlocks: [],
+        visibleResponses: [
+          {
+            responseIndex: 0,
+            stepIndex: 8,
+            role: "single",
+            modelLabel: "Carbon High",
+            modelFull: "Gemini Carbon (High)",
+            textFingerprint: "文档重写与线上 CI 验证均已执行完毕",
+            handoff: null,
+            tokens: { total: 4200, inTok: 800, cacheRead: 3000, outTok: 400 },
+          },
+        ],
+        stepSpans: [
+          { startStep: 2, endStep: 10, role: "single", modelLabel: "Carbon High", modelFull: "Gemini Carbon (High)" },
+        ],
+        stepMeta: [
+          { stepIndex: 2, endStep: 4, role: "single", modelLabel: "Carbon High", modelFull: "Gemini Carbon (High)", tokens: { total: 3200, inTok: 1000, cacheRead: 2000, outTok: 200 } },
+          { stepIndex: 5, endStep: 7, role: "single", modelLabel: "Carbon High", modelFull: "Gemini Carbon (High)", tokens: { total: 3800, inTok: 1200, cacheRead: 2350, outTok: 250 } },
+        ],
+        focusSpans: [
+          {
+            focusTitle: "已探索",
+            startStep: 2,
+            endStep: 7,
+            roles: [{ role: "single", modelLabel: "Carbon High" }],
+          },
+        ],
+        footer: {
+          isDualMode: false,
+          mode: "single",
+          planner: null,
+          executor: null,
+          single: { primaryModel: "Carbon High", primaryModelFull: "Gemini Carbon (High)", stepCount: 3, tokens: { total: 11200, inTok: 3000, cacheRead: 7350, outTok: 850 } },
+          subagents: null,
+          overall: { total: 11200, inTok: 3000, cacheRead: 7350, outTok: 850 },
+        },
+      },
+    ],
+  };
+
+  const env = createMockDomEnv({ cid, attribution });
+  const { doc, createEl } = env;
+
+  const viewEl = createEl("div", { "data-testid": "conversation-view", "data-cascade-id": cid });
+  const userEl = createEl("div", { "data-testid": "user-message" });
+  userEl.appendChild(createEl("div", { "data-testid": "user-message-content" }, "Complete full task under full access"));
+  const respEl = createEl("div", { "data-testid": "agent-response" });
+
+  const workCard = createEl("div", { class: "relative" });
+  const workedBtn = createEl("button", { "data-testid": "worked-for-collapsible", "aria-expanded": "true" }, "已工作 3m");
+  workCard.appendChild(workedBtn);
+  const stepRowsWrap = createEl("div", { "data-step-rows": "true" });
+  const row2 = createEl("div", { class: "flex flex-row", "data-step-index": "2" }, "已运行 列出工作区与项目目录");
+  const subWrap = createEl("div", { class: "subgroup-wrap" });
+  const subBtn = createEl("button", { "data-testid": "tool-group-collapsible", "aria-expanded": "false", "aria-label": "已探索" }, "已探索");
+  subWrap.appendChild(subBtn);
+  stepRowsWrap.appendChild(row2);
+  stepRowsWrap.appendChild(subWrap);
+  workCard.appendChild(stepRowsWrap);
+  respEl.appendChild(workCard);
+
+  const mdStep = createEl("div", { class: "px-2 py-1", "data-step-index": "8" });
+  mdStep.appendChild(createEl("div", { "data-markdown-root": "true" }, "文档重写与线上 CI 验证均已执行完毕"));
+  respEl.appendChild(mdStep);
+
+  viewEl.appendChild(userEl);
+  viewEl.appendChild(respEl);
+  doc.body.appendChild(viewEl);
+
+  const src = fs.readFileSync(DOM_JS_PATH, "utf8");
+  const cleanupFns = [];
+  env.sandbox.ctx = { onCleanup: (fn) => cleanupFns.push(fn) };
+  vm.runInNewContext(src, env.sandbox);
+
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  env.flushRenderTimers();
+
+  // Single-model process badges mount cleanly with compact model label & neutral guide bar
+  const workRow = workCard.querySelector(".ag-prism-work-row");
+  assert.ok(workRow, "single-model work block row must mount");
+  assert.match(workRow.textContent, /Carbon High \(2步\)/);
+  assert.equal(row2.querySelector(".ag-prism-step-tag")?.textContent, "Carbon High");
+  assert.equal(row2.classList.contains("ag-prism-step-guide-neutral"), true);
+  assert.equal(subBtn.querySelector(".ag-prism-subgrp-pill")?.textContent, "Carbon High");
+  assert.equal(subWrap.classList.contains("ag-prism-step-guide-neutral"), true);
+  assert.equal(mdStep.querySelector(".ag-prism-resp-header")?.textContent.trim(), "Carbon High");
+  assert.equal(respEl.querySelectorAll(".ag-prism-turn-footer").length, 1);
+
+  // Toggling singleModeBadgesEnabled=false cleanly removes process badges & neutral guide bars while keeping turn footer
+  env.setSettings({ singleModeBadgesEnabled: false });
+  env.sandbox.__AGY_PRISM_BUS__.refresh();
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  env.flushRenderTimers();
+
+  assert.equal(workCard.querySelector(".ag-prism-work-row"), null);
+  assert.equal(row2.querySelector(".ag-prism-step-tag"), null);
+  assert.equal(row2.classList.contains("ag-prism-step-guide-neutral"), false);
+  assert.equal(subWrap.classList.contains("ag-prism-step-guide-neutral"), false);
+  assert.equal(mdStep.querySelector(".ag-prism-resp-header"), null);
+  assert.equal(respEl.querySelectorAll(".ag-prism-turn-footer").length, 1);
+
+  cleanupFns.forEach((fn) => fn());
 });
 
 test("prism-ctl.mjs install retires legacy chuanban-token-analytics, disables theme-patch auto-reinstall idempotently, and respects --keep-legacy-token-analytics", () => {
