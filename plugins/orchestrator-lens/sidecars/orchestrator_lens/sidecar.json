@@ -1,0 +1,26 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "双模协作透视镜",
+  "description": "实时透视 Antigravity Orchestrator 编排模型与执行模型的阶段分工、计划交接与每轮单模/双模 Token 消耗，并提供聊天流徽章与尾注开关。",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": false
+  },
+  "ui_config": {
+    "display_name": "双模协作透视镜",
+    "views": [
+      {
+        "path": "/pane",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "双模透视"
+      },
+      {
+        "path": "/global",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_SIDEBAR",
+        "title": "双模透视"
+      }
+    ]
+  }
+}

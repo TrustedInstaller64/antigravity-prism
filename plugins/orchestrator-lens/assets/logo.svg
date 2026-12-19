@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="ol-bg" x1="14" y1="14" x2="114" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E1B2B"/>
+      <stop offset="100%" stop-color="#1E1B2E"/>
+    </linearGradient>
+    <linearGradient id="ol-plan" x1="22" y1="30" x2="66" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="ol-exec" x1="64" y1="30" x2="106" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="104" height="104" rx="26" fill="url(#ol-bg)"/>
+  <rect x="13.5" y="13.5" width="101" height="101" rx="24.5" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2.5"/>
+  <path d="M64 26L28 92H64V26Z" fill="url(#ol-plan)" fill-opacity="0.92"/>
+  <path d="M64 26L100 92H64V26Z" fill="url(#ol-exec)" fill-opacity="0.92"/>
+  <path d="M64 24V96" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-opacity="0.88"/>
+  <circle cx="64" cy="60" r="10" fill="#0F172A" stroke="#FFFFFF" stroke-width="3" stroke-opacity="0.92"/>
+  <circle cx="64" cy="60" r="3.5" fill="#F8FAFC"/>
+</svg>

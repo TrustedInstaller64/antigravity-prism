@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="pta-bg" x1="16" y1="14" x2="112" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F1D2E"/>
+      <stop offset="100%" stop-color="#192A3E"/>
+    </linearGradient>
+    <linearGradient id="pta-plan" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="pta-exec" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FCD34D"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="pta-sub" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="104" height="104" rx="26" fill="url(#pta-bg)"/>
+  <rect x="13.5" y="13.5" width="101" height="101" rx="24.5" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2.5"/>
+  <rect x="28" y="64" width="18" height="32" rx="6" fill="url(#pta-plan)"/>
+  <rect x="55" y="48" width="18" height="48" rx="6" fill="url(#pta-sub)"/>
+  <rect x="82" y="36" width="18" height="60" rx="6" fill="url(#pta-exec)"/>
+  <path d="M35 50L64 34L91 26" stroke="#F8FAFC" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.92"/>
+  <circle cx="91" cy="26" r="5" fill="#FCD34D"/>
+</svg>

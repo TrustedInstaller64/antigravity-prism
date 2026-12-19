@@ -1,0 +1,26 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "Prism Token 统计",
+  "description": "离线只读 SQLite Token 统计看板与 Prism v1 本地遥测数据底座（26 周热力图、子 Agent 树、/btw 去重、Worktree Fork 归集与逐轮双模分账 API）。",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": false
+  },
+  "ui_config": {
+    "display_name": "Prism Token 统计",
+    "views": [
+      {
+        "path": "/pane",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "Prism Token 统计"
+      },
+      {
+        "path": "/global",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_SIDEBAR",
+        "title": "Prism Token 统计"
+      }
+    ]
+  }
+}

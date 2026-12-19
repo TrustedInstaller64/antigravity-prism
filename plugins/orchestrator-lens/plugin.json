@@ -1,0 +1,18 @@
+{
+  "name": "orchestrator-lens",
+  "displayName": "Orchestrator Lens",
+  "version": "1.0.0",
+  "description": "Visualizes Antigravity Orchestrator dual-model collaboration (Planner vs Executor badges, plan handoff cards, and per-turn single/dual-model token footers) with Prism v1 telemetry provider integration and zero-crash fallback.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "TrustedInstaller64",
+    "url": "https://github.com/TrustedInstaller64"
+  },
+  "homepage": "https://github.com/TrustedInstaller64/antigravity-prism",
+  "repository": "https://github.com/TrustedInstaller64/antigravity-prism",
+  "suggestedPrompts": [
+    "Show the planner vs executor breakdown for the current conversation",
+    "Inspect the latest exit_plan_mode handoff plan and execution token split",
+    "Toggle dual-model chat badges or per-turn token footer visibility"
+  ]
+}

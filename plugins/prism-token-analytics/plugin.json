@@ -1,0 +1,18 @@
+{
+  "name": "prism-token-analytics",
+  "displayName": "Prism Token Analytics",
+  "version": "1.0.0",
+  "description": "Enhanced offline SQLite token analytics dashboard & Prism v1 telemetry provider for Antigravity (26-week heatmap, subagent forest, /btw deduplication, worktree fork attribution & per-turn API; based on Chuanban Token Analytics by Anarcadia).",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "TrustedInstaller64",
+    "url": "https://github.com/TrustedInstaller64"
+  },
+  "homepage": "https://github.com/TrustedInstaller64/antigravity-prism",
+  "repository": "https://github.com/TrustedInstaller64/antigravity-prism",
+  "suggestedPrompts": [
+    "Summarize my token usage and cache hit rate over the last 7 days",
+    "Compare Orchestrator planning vs execution token share across recent conversations",
+    "Inspect subagent and fork token overhead for the active conversation"
+  ]
+}

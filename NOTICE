@@ -1,0 +1,41 @@
+THIRD-PARTY OPEN SOURCE NOTICES AND ATTRIBUTION
+================================================
+
+Antigravity Prism (`antigravity-prism`) includes code derived from and
+inspired by the following open-source project:
+
+------------------------------------------------------------------------
+1. Chuanban Token Analytics (part of `chuanban-antigravity-theme-patch`)
+------------------------------------------------------------------------
+- Upstream Repository: https://github.com/Anarcadia/chuanban-antigravity-theme-patch
+- Upstream Baseline:   v6.2.2 (`plugins/chuanban-token-analytics`)
+- Original Author:     忒修斯的船板 (Anarcadia) <https://github.com/Anarcadia>
+- License:             MIT License (full text preserved in LICENSE)
+
+Summary of Upstream Components Retained:
+  - Read-only `node:sqlite` + zero-copy Protobuf varint decoder for
+    Antigravity conversation trajectory databases (`gen_metadata` / `steps`).
+  - Model slug-to-label dictionary (`SLUG_LABELS`), quota pool classification,
+    and offline reference API pricing table.
+  - Native Antigravity Sidecar dashboard layout (26-week activity heatmap,
+    KPI summary, model/scenario/project breakdown views) with host CSS token
+    theme inheritance.
+
+Summary of Original Extensions & Modifications in Antigravity Prism:
+  - Plugin renaming & namespace isolation (`prism-token-analytics`) to avoid
+    colliding with upstream `chuanban-token-analytics` installations.
+  - Multi-level conversation forest builder (`buildConversationForest`),
+    Session-Mesh Git Worktree / Fork attribution (`readForkJobs`,
+    `parseWorktreePath`), workflow agent parent linking, and `/btw` side
+    question `forkStepIdx` deduplication.
+  - Per-turn Orchestrator dual-model attribution engine (`turn_attribution.mjs`)
+    fusing SQLite trajectory usage with `transcript.jsonl` / targeted
+    `transcript_full.jsonl` plan handoff (`exit_plan_mode` / `enter_plan_mode`)
+    boundaries.
+  - Versioned inter-plugin contract (`Prism Telemetry & Attribution Contract v1`):
+    ESM core package, local loopback HTTP `/api/v1/*` provider/consumer
+    discovery with zero-crash fallback, and frontend `window.__AGY_PRISM_BUS__`
+    DOM extension bus.
+  - `orchestrator-lens` plugin, live chat-stream dual-model badge & turn footer
+    injector (`chat-injector/orchestrator-lens-dom.js`), and idempotent hook
+    installer (`scripts/install-dom-hook.mjs`).

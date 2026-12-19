@@ -1,0 +1,7 @@
+{
+  "name": "orchestrator-lens-sidecar",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Orchestrator dual-model attribution Sidecar UI Plugin & Prism v1 consumer bridge"
+}

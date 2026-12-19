@@ -1,0 +1,7 @@
+{
+  "name": "prism-token-analytics-sidecar",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Read-only local SQLite Token Analytics UI Plugin & Prism v1 Telemetry Provider"
+}
