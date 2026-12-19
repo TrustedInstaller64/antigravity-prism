@@ -6,79 +6,100 @@
 
 > **Language**: **English** · **[简体中文 (README.zh-CN.md)](README.zh-CN.md)**
 
-**Antigravity Prism** is an open-source, strictly read-only, zero-dependency observability suite for Google Antigravity that refracts Orchestrator dual-model workflows into clear **Planner** vs **Executor** attribution—both inside the live chat stream and in native Sidecar panels—with zero prompt-token overhead and zero prompt-cache disruption.
+**Antigravity Prism** is an open-source, read-only, zero-dependency observability suite for Google Antigravity. The suite attributes Orchestrator dual-model workflows to explicit **Planner** and **Executor** roles across native Sidecar panels and the live chat stream. Because all telemetry is computed offline from local conversation SQLite databases and transcript logs, the suite consumes zero prompt tokens and introduces zero prompt-cache invalidation.
 
 ---
 
-## Included Plugins & Modular Architecture
+## Architecture and Decoupled Plugins
 
-Antigravity Prism ships two decoupled native UI plugins built around a shared, versioned inter-plugin contract (**[Prism Telemetry & Attribution Contract v1](docs/PLUGIN_INTERFACE_SPEC.md)**):
+Antigravity Prism ships two native Sidecar plugins and a standalone chat-stream DOM renderer unified by the versioned **[Prism Telemetry & Attribution Contract v1](docs/PLUGIN_INTERFACE_SPEC.md)** (`prism.v1` and `prism.dom.v1`):
 
 1. **`prism-token-analytics`** (Telemetry Provider · `127.0.0.1:18796`)
-   - Enhanced local read-only SQLite Token Analytics dashboard (26-week heatmap, model/pool/scenario/project breakdown, multi-level subagent forest, Session-Mesh Worktree/Fork attribution, and `/btw` side-question deduplication).
-   - Exposes standard `/api/v1/*` telemetry and per-turn attribution endpoints for `orchestrator-lens` and any future Antigravity observability plugin.
+   - The provider scans local conversation SQLite databases in read-only mode to produce a 26-week activity heatmap, model/pool/scenario/project breakdowns, a multi-level subagent forest (`buildConversationForest`), Session-Mesh Git Worktree/Fork attribution (`readForkJobs`, `parseWorktreePath`), and `/btw` side-question deduplication (`forkStepIdx`).
+   - It exposes local loopback `/api/v1/*` endpoints for global analytics, custom host pricing synchronization, and per-turn dual-model attribution.
+
 2. **`orchestrator-lens`** (Dual-Model Attribution Consumer · `127.0.0.1:18798`)
-   - Consumes `prism-token-analytics` over `Prism v1` when available, and seamlessly falls back to its vendored read-only `prism-core` engine with **zero crashes** if `prism-token-analytics` is disabled or not installed.
-   - Provides a native Sidecar panel (live Planner ↔ Executor timeline, expandable Plan viewer, and independent toggles) plus a pure, idempotent chat-stream DOM renderer (`chat-injector/orchestrator-lens-dom.js`):
-     - **Collapsed `Worked for ...` blocks**: Dual-tone relay pills (`Planner · Carbon High (21 steps) → Executor · Neon XHigh (1 step)`) with one-click expandable `exit_plan_mode` / `enter_plan_mode` Plan & Review Report drawers.
-     - **Expanded blocks**: Inline handoff divider banners and subtle role color guides.
-     - **Visible responses**: Compact author role pills above each `planner-response-text` block (hidden on ordinary single-model turns to preserve native calm).
-     - **Per-turn bottom token footer**: Displays single-model or split dual-model (`Planner` + `Executor`) total tokens—plus separate `Subagents / Forks` accounting—with hover breakdown (fresh input, cache hit rate, output/thinking tokens, reference cost estimate).
-     - **Extensible Frontend Bus**: Exposes `window.__AGY_PRISM_BUS__` (`prism.dom.v1`) and reserved `[data-prism-footer-slot="extra"]` DOM slots so future plugins can mount custom widgets cleanly.
+   - The consumer queries `prism-token-analytics` on `127.0.0.1:18796` first so all Prism plugins share one pricing and accounting baseline. When `prism-token-analytics` is disabled or absent, the backend falls back to its vendored read-only `vendor/prism-core` engine without runtime errors.
+   - It provides a native Sidecar panel displaying an active session switcher, Planner/Executor/Subagent totals, a per-turn collaboration timeline, and display toggles persisted to `~/.gemini/antigravity/plugin_data/orchestrator-lens/settings.json`.
+
+3. **Live Chat-Stream DOM Renderer** (`chat-injector/orchestrator-lens-dom.js`)
+   - **Multi-View Container Isolation**: The renderer isolates concurrent conversation containers by `[data-cascade-id]` across `[data-testid="conversation-view"]`, `[data-testid="side-question-tab-conversation"]`, and `[data-testid="subagent-tab-conversation"]`. In single-view layouts where `[data-testid="conversation-view"]` omits `data-cascade-id` and no side-question container is present, the renderer resolves the conversation ID from `/c/<cid>` while ignoring multi-pane `+` composite URLs.
+   - **In-Place Incremental Reconciliation**: Injected DOM nodes are keyed by `data-ag-prism-key` and `data-ag-prism-sig` so only modified badges or footers are updated in place and stale nodes are garbage-collected per view.
+   - **Collapsed Work Blocks**: The renderer attaches dual-tone relay pills (`Planner · <Model> (<N> steps) → Executor · <Model> (<M> steps)`) next to `[data-testid="worked-for-collapsible"]`, adapts drawer placement when `[data-testid="step-plan-chip"]` occupies a header flex bar, and mounts clickable `exit_plan_mode` and `enter_plan_mode` drawers.
+   - **Expanded Work Blocks**: The renderer annotates inner operation rows via native `data-step-index` with compact role micro-tags and left guide borders (`ag-prism-step-guide-plan`, `ag-prism-step-guide-exec`, `ag-prism-step-guide-relay`). Secondary `[data-testid="tool-group-collapsible"]` headers receive stage pills (`ag-prism-subgrp-pill`) resolved from contained steps or from `focusSpans` and adjacent step bounds when collapsed. Every handoff boundary in the block mounts an inline divider banner (`ag-prism-handoff-divider`) with an expandable Plan or review report drawer.
+   - **External Visible Responses and Per-Turn Footers**: On dual-model or model-switched turns, the renderer mounts author role pills above `[data-testid="planner-response-text"]` and `[data-markdown-root]` blocks (omitted on ordinary single-model turns). At the bottom of every turn, it appends `ag-prism-turn-footer` detailing single-model or split dual-model (`Planner` and `Executor`) totals plus separate `Subagents / Forks` accounting with hover breakdowns.
+   - **Frontend Extension Bus**: The renderer registers `window.__AGY_PRISM_BUS__` (`prism.dom.v1`) and `[data-prism-footer-slot="extra"]` slots for downstream UI extensions.
 
 ---
 
-## Quick Start
+## Installation and Lifecycle Management
 
 ### Requirements
-- **Node.js `>= 22.13`** (uses built-in `node:sqlite` and `node:test`, zero third-party `npm install` needed).
-- **Google Antigravity** (macOS / Linux / Windows).
-- *Optional for live main chat-stream badges*: [`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch) (`user/custom.js` extension hook). Without it, both plugins' Sidecar panels still work 100% standalone.
+
+- **Node.js `>= 22.13`**: The suite uses built-in `node:sqlite` and `node:test`, requiring no external `npm install`.
+- **Google Antigravity**: Supported on macOS, Linux, and Windows across Stable, Insiders, and CLI containers.
+- **Optional Chat-Stream Hook Entrypoint**: Live chat-stream badges require a host `theme-patch/user/custom.js` entrypoint such as [`chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch). Without this entrypoint, both Sidecar panels operate standalone.
 
 ### Install
+
 ```bash
 git clone https://github.com/TrustedInstaller64/antigravity-prism.git
 cd antigravity-prism
 node scripts/prism-ctl.mjs install --start-daemons
 ```
-- Copies self-contained `prism-token-analytics` and `orchestrator-lens` bundles into `~/.gemini/config/plugins/`.
-- Idempotently appends a strictly bounded `START/END` hook block to `~/.gemini/antigravity/theme-patch/user/custom.js` (never touches your existing customizations, creates a `.prism-bak` backup first).
-- Automatically retires duplicate legacy `chuanban-token-analytics` from `~/.gemini/config/plugins/` and idempotently sets `modules.tokenAnalytics: false` in `~/.gemini/antigravity/theme-patch/user/config.json` (saving a `.prism-bak` backup first) so theme-patch updates will not silently re-deploy the outdated bundled plugin. Pass `--keep-legacy-token-analytics` if you intentionally want both installed side by side.
-- Enable both plugins in Antigravity **Customizations -> Plugins** (`prism-token-analytics` and `orchestrator-lens`).
 
-### Check Status & Uninstall
-```bash
-node scripts/prism-ctl.mjs status
-node scripts/prism-ctl.mjs uninstall
-```
+When `install` runs, `scripts/prism-ctl.mjs` executes the following sequence:
+- It synchronizes `packages/prism-core/*` into each plugin's `vendor/prism-core/` directory and copies both plugin bundles into `~/.gemini/config/plugins/`.
+- It idempotently injects the bounded `/* === ANTIGRAVITY-PRISM-DOM-HOOK:START === */` ... `/* === ANTIGRAVITY-PRISM-DOM-HOOK:END === */` block into `theme-patch/user/custom.js`, saving a `.prism-bak` backup before the first edit and preserving all surrounding user code.
+- It removes duplicate legacy `chuanban-token-analytics` from the plugins directory (if the target is a symbolic link, only the link itself is unlinked without deleting target files) and sets `modules.tokenAnalytics: false` in `theme-patch/user/config.json` after creating a `.prism-bak` backup. Pass `--keep-legacy-token-analytics` to retain both installations side by side.
+- It never reads or modifies `~/.gemini/config/config.json`. Enable `prism-token-analytics` and `orchestrator-lens` in Antigravity **Customizations -> Plugins**.
+
+### CLI Reference (`scripts/prism-ctl.mjs`)
+
+| Subcommand | Behavior |
+| :--- | :--- |
+| `install` | The command syncs `prism-core`, installs both plugins, installs the DOM hook (unless `--no-dom-hook` is set), retires legacy `chuanban-token-analytics` (unless `--keep-legacy-token-analytics` is set), and optionally starts daemons (`--start-daemons`). |
+| `uninstall` | The command stops running daemons via `POST /api/yield`, removes the bounded DOM hook block from `custom.js`, and deletes both plugin directories from `--plugins-dir`. |
+| `status` / `doctor` | The command outputs Node.js version, plugin installation state, DOM hook status, legacy conflict state, and live daemon/Sidecar capabilities on `:18796` and `:18798`. |
+| `start-daemons` | The command spawns detached `--daemon` processes for installed plugins when their ports are not active. |
+| `stop-daemons` | The command sends `POST /api/yield` to `:18796` and `:18798` to shut down active background daemons. |
+
+Supported CLI flags:
+- `--no-dom-hook`: Skips modifying `custom.js` during `install`.
+- `--start-daemons`: Starts background daemons immediately after `install`.
+- `--keep-legacy-token-analytics`: Preserves existing `chuanban-token-analytics` and leaves `modules.tokenAnalytics` unchanged.
+- `--plugins-dir <dir>`: Overrides the target plugins directory (default: `~/.gemini/config/plugins`).
+- `--custom-js <path>`: Overrides the target `custom.js` file path for the DOM hook.
+- `--theme-config <path>`: Overrides the target `theme-patch/user/config.json` file path.
 
 ---
 
 ## Inter-Plugin Contract (`prism.v1`)
 
-See **[docs/PLUGIN_INTERFACE_SPEC.md](docs/PLUGIN_INTERFACE_SPEC.md)** for full schemas and extension examples across all 3 layers:
-- **Layer 1 (ESM)**: `packages/prism-core/index.mjs` (`computeAnalytics`, `computeConversationAttribution`, `resolveModelPricing`, etc.)
-- **Layer 2 (Local Loopback HTTP)**: `/api/v1/capabilities`, `/api/v1/analytics`, `/api/v1/conversations/:cid/turns`, `/api/v1/pricing`, `/api/v1/attribution`, `/api/v1/settings`
-- **Layer 3 (Frontend DOM Bus)**: `window.__AGY_PRISM_BUS__` (`getSnapshot`, `getTurn`, `subscribe`, `registerFooterWidget`)
+Full data schemas, HTTP route contracts, origin allowlist rules, and DOM bus interfaces are specified in **[docs/PLUGIN_INTERFACE_SPEC.md](docs/PLUGIN_INTERFACE_SPEC.md)**:
+- **Layer 1 (ESM)**: `packages/prism-core/index.mjs` exports 4 constants and 21 functions/dictionaries.
+- **Layer 2 (Loopback HTTP)**: `127.0.0.1:18796` (provider) and `127.0.0.1:18798` (consumer bridge), protected by `isTrustedLocalOrigin` CORS validation.
+- **Layer 3 (Frontend DOM Bus)**: `window.__AGY_PRISM_BUS__` (`prism.dom.v1`).
 
 ---
 
-## Credits & Upstream Attribution (MIT License)
+## Credits and License (MIT)
 
-This project is licensed under the **MIT License** ([LICENSE](LICENSE) · [NOTICE](NOTICE)).
+Antigravity Prism is licensed under the **MIT License** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
 
-`prism-token-analytics` and `packages/prism-core/sqlite_reader.mjs` build upon **Chuanban Token Analytics v6.2.2** from [`Anarcadia/chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch) by **忒修斯的船板 (Anarcadia)** (MIT License):
+`prism-token-analytics` and `packages/prism-core/sqlite_reader.mjs` derive from **Chuanban Token Analytics v6.2.2** in [`Anarcadia/chuanban-antigravity-theme-patch`](https://github.com/Anarcadia/chuanban-antigravity-theme-patch) by **忒修斯的船板 (Anarcadia)** under the MIT License.
 
-| Area | Upstream `v6.2.2` (Anarcadia) | Antigravity Prism Enhancements |
+| Component Area | Upstream `v6.2.2` (Anarcadia) | Antigravity Prism Extensions |
 | :--- | :--- | :--- |
-| SQLite & Protobuf reader | Read-only `node:sqlite`, zero-copy varint decoder, `SLUG_LABELS`, offline pricing baseline | Multi-level `buildConversationForest`, Session-Mesh Worktree/Fork attribution (`readForkJobs`, `parseWorktreePath`), `/btw` `forkStepIdx` deduplication |
-| Orchestrator attribution | Session-level planning scenario tag | Per-turn state machine (`turn_attribution.mjs`), 1:1 `workBlocks`/`visibleResponses` alignment, streaming `transcript_full.jsonl` handoff Plan/Report extraction |
-| Inter-plugin contract | Standalone Sidecar dashboard | Versioned `prism.v1` HTTP/ESM/DOM Bus architecture, provider discovery with zero-crash fallback, independent `prism-token-analytics` namespace |
-| Live chat-stream UI | — | Pure `orchestrator-lens-dom.js` 3-layer badges, handoff Plan drawers, per-turn split token footers, idempotent `install-dom-hook.mjs` |
+| SQLite and Protobuf Engine | Read-only `node:sqlite`, zero-copy varint decoder, `SLUG_LABELS`, offline pricing table | Multi-level `buildConversationForest`, Session-Mesh Worktree/Fork attribution (`readForkJobs`, `parseWorktreePath`), `/btw` `forkStepIdx` deduplication |
+| Orchestrator Attribution | Session-level planning scenario classification | Per-turn state machine (`turn_attribution.mjs`), `workBlocks`/`visibleResponses`/`stepSpans`/`stepMeta`/`focusSpans` alignment, streaming `transcript_full.jsonl` handoff extraction |
+| Inter-Plugin Contract | Standalone Sidecar dashboard | Versioned `prism.v1` ESM/HTTP/DOM Bus architecture, provider discovery with vendored fallback, isolated `prism-token-analytics` namespace |
+| Chat-Stream DOM UI | — | Multi-view isolated `orchestrator-lens-dom.js`, 3-layer step/subgroup/handoff rendering, per-turn split footers, idempotent `install-dom-hook.mjs` |
 
 ---
 
-## Development & Verification
+## Verification
+
 ```bash
 node scripts/sync-core.mjs --check
 node --test tests/*.test.mjs
